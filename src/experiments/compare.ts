@@ -14,7 +14,7 @@ function makeConfig(base: base): scenarioConfig[] {
         { ...base, name: "fixed 1s", backoff: "fixed" },
         { ...base, name: "exponential", backoff: "exponential" },
         { ...base, name: "exponential, half conc", backoff: "exponential", concurrency: half },
-        { ...base, name: "exp + jitter", backoff: "exponentialJitter" },
+        { ...base, name: "exp + full jitter", backoff: "exponentialJitter" },
         { ...base, name: "exp + equal jitter", backoff: "exponentialEqualJitter" },
         { ...base, name: "exp + equal jitter, half conc", backoff: "exponentialEqualJitter", concurrency: half },
     ];
@@ -23,10 +23,17 @@ function makeConfig(base: base): scenarioConfig[] {
 const Runs = 3;
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 
-async function runMany(cfg: scenarioConfig) {
+async function runMany(scenarioName: string, cfg: scenarioConfig) {
     const results: Awaited<ReturnType<typeof runScenario>>[] = [];
     for (let i = 0; i < Runs; i++) {
         results.push(await runScenario(cfg));
+    }
+
+    const timedOutRuns = results.filter((r) => r.timedOut).length;
+    if (timedOutRuns > 0) {
+        console.warn(
+            `Warning: scenario="${scenarioName}" config="${cfg.name}" timed out in ${timedOutRuns}/${Runs} runs (results incomplete)`
+        );
     }
 
     const recoveries = results
@@ -41,6 +48,7 @@ async function runMany(cfg: scenarioConfig) {
         peakDepthMean: +mean(results.map((r) => r.peakQueueDepth)).toFixed(1),
         recoveryMsMean: recoveries.length ? Math.round(mean(recoveries)) : "n/a",
         finishedRuns: recoveries.length,
+        timedOutRuns,
         jobsLostMean: +mean(results.map((r) => r.jobsLost)).toFixed(1),
     };
 
@@ -71,7 +79,7 @@ async function main() {
         const rows: Row[] = [];
         for (const cfg of makeConfig(base)) {
             console.log(`running ${Runs}x: ${cfg.name}`);
-            rows.push(await runMany(cfg));
+            rows.push(await runMany(name, cfg));
         }
         console.table(rows);
         console.log(

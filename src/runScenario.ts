@@ -46,7 +46,6 @@ export async function runScenario(cfg: scenarioConfig) {
     const rec = new Recorder();
     const api = new FakeApi(rec);
     const queue = new Queue(queueName, { connection: redis });
-    await queue.obliterate({ force: true });
 
     let finished = 0;
     const worker = new Worker(queueName, async () => { await api.call() }, {
@@ -75,37 +74,51 @@ export async function runScenario(cfg: scenarioConfig) {
         rec.recordDepthSample((c.waiting ?? 0) + (c.active ?? 0) + (c.delayed ?? 0));
     }, 100);
 
-    setTimeout(() => {
-        api.mode = { type: "overload", capacityPerSec: cfg.capacityPerSec };
-        rec.recoveredAt = rec.now();
-    }, cfg.outageMs);
+    let outageTimer: ReturnType<typeof setTimeout> | undefined;
 
-    //api down
-    api.mode = { type: "down" };
+    try {
+        outageTimer = setTimeout(() => {
+            api.mode = { type: "overload", capacityPerSec: cfg.capacityPerSec };
+            rec.recoveredAt = rec.now();
+        }, cfg.outageMs);
 
+        //api down
+        api.mode = { type: "down" };
 
+        await queue.addBulk(
+            Array.from({ length: cfg.jobs }, (_, i) => ({
+                name: "charge",
+                data: { orderId: i },
+                opts: { attempts: cfg.attempts, backoff: { type: "custom" } }
+            }))
+        );
 
-    await queue.addBulk(
-        Array.from({ length: cfg.jobs }, (_, i) => ({
-            name: "charge",
-            data: { orderId: i },
-            opts: { attempts: cfg.attempts, backoff: { type: "custom" } }
-        }))
-    );
+        const deadline = Date.now() + 90000;
+        while (finished < cfg.jobs && Date.now() < deadline) {
+            await new Promise((r) => setTimeout(r, 100));
+        }
 
-    const deadline = Date.now() + 90000;
-    while (finished < cfg.jobs && Date.now() < deadline) {
-        await new Promise((r) => setTimeout(r, 100));
-    };
+        const timedOut = finished < cfg.jobs;
+        const result = summarize(rec, cfg.jobs);
 
-    clearInterval(sampler);
-    const result = summarize(rec, cfg.jobs);
+        return { ...result, timedOut };
+    } finally {
+        clearInterval(sampler);
+        if (outageTimer) clearTimeout(outageTimer);
 
-    await worker.close();
-    await queue.close();
-    await redis.quit();
-
-    return result;
+        for (const [step, fn] of [
+            ["worker.close", () => worker.close()],
+            ["queue.obliterate", () => queue.obliterate({ force: true })],
+            ["queue.close", () => queue.close()],
+            ["redis.quit", () => redis.quit()],
+        ] as const) {
+            try {
+                await fn();
+            } catch (err) {
+                console.warn(`Cleanup step "${step}" failed:`, err);
+            }
+        }
+    }
 
 
 }

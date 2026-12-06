@@ -37,11 +37,6 @@ async function main() {
         }
     });
 
-    const sampler = setInterval(async () => {
-        const c = await queue.getJobCounts();
-        rec.recordDepthSample((c.waiting ?? 0) + (c.active ?? 0) + (c.delayed ?? 0));
-    }, 100);
-
     //api down
     api.mode = { type: "down" };
     setTimeout(() => {
@@ -62,7 +57,6 @@ async function main() {
         await new Promise((r) => setTimeout(r, 100));
     };
 
-    clearInterval(sampler);
     console.table(summarize(rec, TotalJobs));
     await worker.close();
     await queue.close();

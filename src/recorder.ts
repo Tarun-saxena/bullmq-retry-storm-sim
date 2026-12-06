@@ -3,7 +3,6 @@ export type callEvent = { at: number; ok: boolean };
 export class Recorder {
     readonly startedAt = Date.now();
     calls: callEvent[] = [];
-    depthSamples: number[] = [];
     recoveredAt?: number;
     lastJobDoneAt?: number;
     jobsLost = 0;
@@ -16,10 +15,21 @@ export class Recorder {
         this.calls.push({ at: this.now(), ok });
     }
 
-    recordDepthSample(depth: number) {
-        this.depthSamples.push(depth);
+}
+
+export function buildTimeline(rec: Recorder): number[] {
+    if (rec.calls.length === 0) return [];
+
+    const lastAt = rec.calls[rec.calls.length - 1]!.at;
+    const lastIndex = Math.floor(lastAt / 1000);
+    const timeline = new Array<number>(lastIndex + 1).fill(0);
+
+    for (const c of rec.calls) {
+        const idx = Math.floor(c.at / 1000);
+        timeline[idx]!++;
     }
 
+    return timeline;
 }
 
 export function summarize(rec: Recorder, totalJobs: number) {
@@ -47,9 +57,9 @@ export function summarize(rec: Recorder, totalJobs: number) {
         failedCalls,
         amplification: +(totalCalls / totalJobs).toFixed(2),
         peakCallsPerSec,
-        peakQueueDepth: Math.max(0, ...rec.depthSamples),
         recoveryMs,
         jobsLost: rec.jobsLost,
+        timeline: buildTimeline(rec),
     };
 
 

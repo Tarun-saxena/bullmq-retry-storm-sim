@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { runScenario, type scenarioConfig } from "../runScenario.js";
 
 type base = Omit<scenarioConfig, "name" | "backoff">;
@@ -23,6 +24,22 @@ function makeConfig(base: base): scenarioConfig[] {
 const Runs = 3;
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 
+function averageTimelines(timelines: number[][]): number[] {
+    if (timelines.length === 0) return [];
+    const maxLen = Math.max(...timelines.map((t) => t.length));
+    const result: number[] = [];
+
+    for (let i = 0; i < maxLen; i++) {
+        let sum = 0;
+        for (const t of timelines) {
+            sum += t[i] ?? 0;
+        }
+        result.push(+(sum / timelines.length).toFixed(1));
+    }
+
+    return result;
+}
+
 async function runMany(scenarioName: string, cfg: scenarioConfig) {
     const results: Awaited<ReturnType<typeof runScenario>>[] = [];
     for (let i = 0; i < Runs; i++) {
@@ -45,11 +62,11 @@ async function runMany(scenarioName: string, cfg: scenarioConfig) {
         config: cfg.name,
         amplificationMean: +mean(results.map((r) => r.amplification)).toFixed(2),
         peakCallsMean: +mean(results.map((r) => r.peakCallsPerSec)).toFixed(1),
-        peakDepthMean: +mean(results.map((r) => r.peakQueueDepth)).toFixed(1),
         recoveryMsMean: recoveries.length ? Math.round(mean(recoveries)) : "n/a",
         finishedRuns: recoveries.length,
         timedOutRuns,
         jobsLostMean: +mean(results.map((r) => r.jobsLost)).toFixed(1),
+        timelineMean: averageTimelines(results.map((r) => r.timeline)),
     };
 
 
@@ -74,6 +91,8 @@ function pickBest(rows: Row[]): Row {
 
 
 async function main() {
+    const output: Record<string, unknown> = {};
+
     for (const [name, base] of Object.entries(scenarios)) {
         console.log(`\n=== scenario: ${name} ===`);
         const rows: Row[] = [];
@@ -81,11 +100,36 @@ async function main() {
             console.log(`running ${Runs}x: ${cfg.name}`);
             rows.push(await runMany(name, cfg));
         }
-        console.table(rows);
+
+        // print the table without the long timeline arrays
+        console.table(rows.map(({ timelineMean: _t, ...rest }) => rest));
+
+        const best = pickBest(rows).config;
         console.log(
-            `Best (fewest lost jobs, then fewest calls, then fastest recovery): ${pickBest(rows).config}`
+            `Best (fewest lost jobs, then fewest calls, then fastest recovery): ${best}`
         );
+
+        output[name] = {
+            settings: {
+                jobs: base.jobs,
+                concurrency: base.concurrency,
+                attempts: base.attempts,
+                outageMs: base.outageMs,
+                outageEndSec: base.outageMs / 1000,
+                baseDelayMs: base.baseDelayMs,
+                capacityPerSec: base.capacityPerSec,
+            },
+            runsPerConfig: Runs,
+            best,
+            configs: rows, // each row includes timelineMean
+        };
     }
+
+    writeFileSync(
+        "results.json",
+        JSON.stringify({ generatedAt: new Date().toISOString(), scenarios: output }, null, 2)
+    );
+    console.log("saved results.json");
 }
 
 main();

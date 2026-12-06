@@ -69,11 +69,6 @@ export async function runScenario(cfg: scenarioConfig) {
         }
     });
 
-    const sampler = setInterval(async () => {
-        const c = await queue.getJobCounts();
-        rec.recordDepthSample((c.waiting ?? 0) + (c.active ?? 0) + (c.delayed ?? 0));
-    }, 100);
-
     let outageTimer: ReturnType<typeof setTimeout> | undefined;
 
     try {
@@ -103,7 +98,6 @@ export async function runScenario(cfg: scenarioConfig) {
 
         return { ...result, timedOut };
     } finally {
-        clearInterval(sampler);
         if (outageTimer) clearTimeout(outageTimer);
 
         for (const [step, fn] of [

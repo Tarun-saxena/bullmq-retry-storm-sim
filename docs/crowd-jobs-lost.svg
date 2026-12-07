@@ -28,12 +28,12 @@
 <rect x="265" y="220.2" width="244.0" height="29.6" rx="4" fill="#ea580c" />
 <text x="517.0" y="240.0" font-size="14" font-weight="700" fill="#0f172a">120</text>
 <text x="253" y="287.7" text-anchor="end" font-size="14" font-weight="500" fill="#1e293b">exp + full jitter</text>
-<rect x="265" y="267.9" width="197.2" height="29.6" rx="4" fill="#7c3aed" />
-<text x="470.2" y="287.7" font-size="14" font-weight="700" fill="#0f172a">97</text>
+<rect x="265" y="267.9" width="215.1" height="29.6" rx="4" fill="#7c3aed" />
+<text x="488.1" y="287.7" font-size="14" font-weight="700" fill="#0f172a">105.8</text>
 <text x="253" y="335.4" text-anchor="end" font-size="14" font-weight="500" fill="#1e293b">exp + equal jitter</text>
-<rect x="265" y="315.6" width="140.9" height="29.6" rx="4" fill="#0d9488" />
-<text x="413.9" y="335.4" font-size="14" font-weight="700" fill="#0f172a">69.3</text>
+<rect x="265" y="315.6" width="112.0" height="29.6" rx="4" fill="#0d9488" />
+<text x="385.0" y="335.4" font-size="14" font-weight="700" fill="#0f172a">55.1</text>
 <text x="253" y="383.1" text-anchor="end" font-size="14" font-weight="500" fill="#1e293b">exp + equal jitter, half conc</text>
-<rect x="265" y="363.4" width="92.9" height="29.6" rx="4" fill="#0284c7" />
-<text x="365.9" y="383.1" font-size="14" font-weight="700" fill="#0f172a">45.7</text>
+<rect x="265" y="363.4" width="117.9" height="29.6" rx="4" fill="#0284c7" />
+<text x="390.9" y="383.1" font-size="14" font-weight="700" fill="#0f172a">58</text>
 </svg>

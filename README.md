@@ -1,8 +1,8 @@
 # bullmq-retry-storm-sim
 
-**With 300 jobs retrying against a recovering API, equal jitter lost about 54% fewer jobs than plain exponential backoff (55 vs 120 of 300).**
-
 A simulator that replays an API outage against a real BullMQ queue and measures how different retry settings behave: how much extra load they create, how many jobs they lose, and how long recovery takes.
+
+> **Key result:** in a 300-job outage test, equal jitter lost 54% fewer jobs than plain exponential backoff (55 vs 120 lost).
 
 ## The problem
 

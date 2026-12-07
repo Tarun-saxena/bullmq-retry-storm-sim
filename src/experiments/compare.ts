@@ -21,7 +21,7 @@ function makeConfig(base: base): scenarioConfig[] {
     ];
 };
 
-const Runs = 3;
+const Runs = 10;
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 
 function averageTimelines(timelines: number[][]): number[] {
@@ -63,7 +63,7 @@ async function runMany(scenarioName: string, cfg: scenarioConfig) {
         amplificationMean: +mean(results.map((r) => r.amplification)).toFixed(2),
         peakCallsMean: +mean(results.map((r) => r.peakCallsPerSec)).toFixed(1),
         recoveryMsMean: recoveries.length ? Math.round(mean(recoveries)) : "n/a",
-        finishedRuns: recoveries.length,
+        finishedRuns: Runs - timedOutRuns,
         timedOutRuns,
         jobsLostMean: +mean(results.map((r) => r.jobsLost)).toFixed(1),
         timelineMean: averageTimelines(results.map((r) => r.timeline)),
@@ -74,19 +74,20 @@ async function runMany(scenarioName: string, cfg: scenarioConfig) {
 
 type Row = Awaited<ReturnType<typeof runMany>>;
 
-// ranking rule: fewest lost jobs, then fewest calls, then fastest recovery
-function pickBest(rows: Row[]): Row {
+// ranking rule: skip timed-out configs, then fewest lost jobs, then fewest calls, then fastest recovery
+function pickBest(rows: Row[]): Row | null {
+    const valid = rows.filter((r) => r.timedOutRuns === 0);
+    if (valid.length === 0) return null;
+
     const rec = (r: Row) =>
         typeof r.recoveryMsMean === "number" ? r.recoveryMsMean : Number.MAX_SAFE_INTEGER;
-    const sorted = [...rows].sort(
+    const sorted = [...valid].sort(
         (a, b) =>
             a.jobsLostMean - b.jobsLostMean ||
             a.amplificationMean - b.amplificationMean ||
             rec(a) - rec(b)
     );
-    const best = sorted[0];
-    if (!best) throw new Error("pickBest called with no rows");
-    return best;
+    return sorted[0]!;
 }
 
 
@@ -104,7 +105,7 @@ async function main() {
         // print the table without the long timeline arrays
         console.table(rows.map(({ timelineMean: _t, ...rest }) => rest));
 
-        const best = pickBest(rows).config;
+        const best = pickBest(rows)?.config ?? "none (all timed out)";
         console.log(
             `Best (fewest lost jobs, then fewest calls, then fastest recovery): ${best}`
         );

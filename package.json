@@ -9,6 +9,7 @@
     "step2": "tsx src/experiments/step2.ts",
     "step3": "tsx src/experiments/step3.ts",
     "compare": "tsx src/experiments/compare.ts",
+    "graphs": "tsx src/experiments/makeGraphs.ts",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],
